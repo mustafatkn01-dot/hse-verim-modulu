@@ -1,23 +1,23 @@
-import { auth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from "./firebase.js?v=20261118b";
-import * as S from "./store.js?v=20261118b";
-import * as Prim from "./primary.js?v=20261118b";
-import * as Denetim from "./denetim.js?v=20261118b";
-import * as Kaza from "./kaza.js?v=20261118b";
-import * as Konusma from "./konusma.js?v=20261118b";
-import * as Ramak from "./ramak.js?v=20261118b";
-import * as Genel from "./genel.js?v=20261118b";
-import * as Rapor from "./rapor.js?v=20261118b";
-import * as Verim from "./verim.js?v=20261118b";
-import * as Isbasi from "./isbasi.js?v=20261118b";
-import * as Guest from "./guest.js?v=20261118b";
-import * as Yontem from "./yontem.js?v=20261118b";
-import * as Tatil from "./tatil.js?v=20261118b";
-import * as Gorev from "./gorev.js?v=20261118b";
-import { banner, bannerInit, guestWatch, stop as bnStop, linkRenewed } from "./bildirim.js?v=20261118b";
-import * as Arsiv from "./arsiv.js?v=20261118b";
-import * as FabArsiv from "./fabarsiv.js?v=20261118b";
-import { $, esc, ic, toast, modal, confirmBox, formBox, noticeBox, GUEST } from "./ui.js?v=20261118b";
-import { num, c2, katsayi, nAt, ztfRamp, RISK, DEFAULT_PARAMS, newRow, rid } from "./scoring.js?v=20261118b";
+import { auth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from "./firebase.js?v=20261122a";
+import * as S from "./store.js?v=20261122a";
+import * as Prim from "./primary.js?v=20261122a";
+import * as Denetim from "./denetim.js?v=20261122a";
+import * as Kaza from "./kaza.js?v=20261122a";
+import * as Konusma from "./konusma.js?v=20261122a";
+import * as Ramak from "./ramak.js?v=20261122a";
+import * as Genel from "./genel.js?v=20261122a";
+import * as Rapor from "./rapor.js?v=20261122a";
+import * as Verim from "./verim.js?v=20261122a";
+import * as Isbasi from "./isbasi.js?v=20261122a";
+import * as Guest from "./guest.js?v=20261122a";
+import * as Yontem from "./yontem.js?v=20261122a";
+import * as Tatil from "./tatil.js?v=20261122a";
+import * as Gorev from "./gorev.js?v=20261122a";
+import { banner, bannerInit, guestWatch, stop as bnStop, linkRenewed } from "./bildirim.js?v=20261122a";
+import * as Arsiv from "./arsiv.js?v=20261122a";
+import * as FabArsiv from "./fabarsiv.js?v=20261122a";
+import { $, esc, ic, toast, modal, confirmBox, formBox, noticeBox, GUEST } from "./ui.js?v=20261122a";
+import { num, c2, katsayi, nAt, ztfRamp, RISK, DEFAULT_PARAMS, newRow, rid } from "./scoring.js?v=20261122a";
 const PEND_META = { isbasig: ["isbasi", "İşbaşı Eğitim"], konusmag: ["konusma", "Eğitim Konuşması"], kazag: ["kaza", "İş Kazası"], ramak: ["ramak", "Ramak Kala"] };
 
 const VERSION = "1.8.5";
@@ -196,11 +196,19 @@ onAuthStateChanged(auth, async user => {
   }
 });
 
-// Gelen kutusu kuralı yüzünden ulaşmamış misafir aksiyon bildirimlerini bir kez gelen kutusuna işler (fabrika+yıl başına)
+// Sahip: misafir aksiyon isteklerini canlı izler; yeni istek gelince ana ekran bildirimi kaynağından işlenir (gelen kutusu → şerit + liste)
+let fxW = { key: "", off: null };
+function fxWatchOwner() {
+  const key = st.role === "owner" && st.fid && st.year ? `${st.fid}|${st.year}` : "";
+  if (key === fxW.key) return; fxW.off?.(); fxW = { key, off: null }; if (!key) return;
+  let first = true; fxW.off = S.watchColl(st.fid, st.year, "isgg", () => { if (first) { first = false; return; } backfillFixInbox().catch(() => {}); });
+}
+// Misafir aksiyon bildirimleri ana ekrana kaynağından (bekleyen aksiyon istekleri) her açılışta işlenir.
+// Misafirin kendi yazdığı gelen kutusu satırına bağlı kalınmaz: o yazım herhangi bir nedenle reddedilse de bildirim düşer.
+// "Gördüm" denen satır, aynı bölüme daha yeni bir aksiyon gelmedikçe yeniden açılmaz.
 async function backfillFixInbox() {
   if (!st.fid || !st.year) return;
-  const fk = `hse_fxbf_${st.fid}_${st.year}`; try { if (localStorage.getItem(fk)) return; } catch { }
-  const [fix, isg, setup] = await Promise.all([S.listMonthDocs(st.fid, st.year, "isgg"), S.listMonthDocs(st.fid, st.year, "isg"), S.getSetup(st.fid, st.year).catch(() => null)]);
+  const [fix, isg, setup, inb] = await Promise.all([S.listMonthDocs(st.fid, st.year, "isgg"), S.listMonthDocs(st.fid, st.year, "isg"), S.getSetup(st.fid, st.year).catch(() => null), Guest.inboxList(auth.currentUser.uid)]);
   const fname = st.factories.find(f => f.id === st.fid)?.name || "", seen = new Set();
   for (const g of fix.filter(x => x.id.includes("_fix_") && x.draft?.fixReqs)) {
     const doc0 = isg.find(x => x.id === g.id.split("_fix_")[0]); if (!doc0) continue;
@@ -208,9 +216,10 @@ async function backfillFixInbox() {
     if (!pend.length) continue;
     const gu = g.guestUid || g.id.split("_fix_")[1], month = +g.month || +g.id.slice(0, 2), dept = g.dept || g.id.slice(3).split("_fix_")[0], key = `${gu}_fx_${st.fid}_${st.year}_${month}_${dept}`;
     if (seen.has(key)) continue; seen.add(key);
-    await Guest.inboxWrite(key, { fid: st.fid, year: +st.year, month, dept, deptName: setup?.rows?.find(r => r.id === dept)?.name || dept, factoryName: fname, no: 0, by: gu, byName: g.guestName || "Misafir", kind: "saved", status: "open", at: Math.max(...pend.map(([, r]) => r.at || 0)) || Date.now() });
+    const at = Math.max(...pend.map(([, r]) => r.at || 0)) || Date.now(), ex = inb.find(x => x.id === key);
+    if (ex && (ex.status === "open" || (ex.at || 0) >= at)) continue;
+    await Guest.inboxWrite(key, { fid: st.fid, year: +st.year, month, dept, deptName: setup?.rows?.find(r => r.id === dept)?.name || dept, factoryName: fname, no: 0, by: gu, byName: g.guestName || "Misafir", kind: "saved", status: "open", at }).catch(() => {});
   }
-  try { localStorage.setItem(fk, "1"); } catch { }
 }
 
 // ---------- Bağlam: fabrika + yıl ----------
@@ -297,7 +306,7 @@ function drawNav() {
 let renderTok = 0;
 async function render() {
   const tok = ++renderTok;
-  ensurePend(); if (st.role === "guest" && st.guest) guestWatch({ fid: st.fid, year: st.year, uid: st.guest.uid }); drawNav();
+  ensurePend(); if (st.role === "guest" && st.guest) guestWatch({ fid: st.fid, year: st.year, uid: st.guest.uid }); drawNav(); fxWatchOwner();
   const v = $("view");
   if (st.page === "ayarlar") return st.role === "guest" ? pageGuestAyarlar(v) : pageAyarlar(v);
   if (!st.fid || !st.year) {

@@ -1,12 +1,12 @@
 // Ramak Kala bildirimleri: ay bazında kayıt, bildiren bölümün bonus kademesi, misafir kaydı için yetkili onayı
 // Koleksiyon "ramak": her bildirim ayrı kayıt. status: approved (yetkili kaydı / onaylı) | pending (misafir, onay bekliyor) | rejected
-import * as S from "./store.js?v=20261118b";
-import * as Guest from "./guest.js?v=20261118b";
-import * as Gorev from "./gorev.js?v=20261118b";
-import { esc, toast, pickDate, fmtTarih, compressImage, showPhoto, openPhotos, setPhotoLoader, confirmBox, GUEST, guestLock, roText } from "./ui.js?v=20261118b";
-import { CATS } from "./isgcats.js?v=20261118b";
-import { isgMonth, makTier, katsayi, bandOf, surecVar, MONTHS, DEFAULT_PARAMS } from "./scoring.js?v=20261118b";
-import { askFormat, savePdf } from "./pdf.js?v=20261118b";
+import * as S from "./store.js?v=20261122a";
+import * as Guest from "./guest.js?v=20261122a";
+import * as Gorev from "./gorev.js?v=20261122a";
+import { esc, toast, pickDate, fmtTarih, compressImage, showPhoto, openPhotos, setPhotoLoader, confirmBox, GUEST, guestLock, roText } from "./ui.js?v=20261122a";
+import { CATS } from "./isgcats.js?v=20261122a";
+import { isgMonth, makTier, katsayi, bandOf, surecVar, MONTHS, DEFAULT_PARAMS } from "./scoring.js?v=20261122a";
+import { askFormat, savePdf } from "./pdf.js?v=20261122a";
 
 export const COLL = "ramak";
 export const TIER = ["Yok", "Ayda 1", "2 Haftada 1", "Haftalık"];

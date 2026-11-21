@@ -3,8 +3,8 @@
 //   users/{sahip}/invites/{kod}        davet (e-posta ayarı kopyası)
 //   users/{sahip}/guestReqs/{misafirUid}  onay isteği {gid, code, name, unit, status, at}
 //   users/{sahip}/members/{misafirUid}    onaylı üye {name, unit, factories[], mode, expires|null}
-import { auth, db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, onSnapshot, signInAnonymously, signInWithEmailAndPassword, createAuxUser, changeAuxPassword, serverTimestamp } from "./firebase.js?v=20261118b";
-import { esc, toast, confirmBox } from "./ui.js?v=20261118b";
+import { auth, db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, onSnapshot, signInAnonymously, signInWithEmailAndPassword, createAuxUser, changeAuxPassword, serverTimestamp } from "./firebase.js?v=20261122a";
+import { esc, toast, confirmBox } from "./ui.js?v=20261122a";
 
 const Q = new URLSearchParams(location.search);
 export const linkInfo = () => {
@@ -169,6 +169,7 @@ export async function reportFix(info, catName) {
   pushRaw(GC.ntfy, { title: "HSE Verim · Aksiyon bildirimi", message: `${GC.name} · ${info.deptName}${wk}: ${catName} için aksiyon bildirdi. İncelemek için dokunun.`, click: `${location.origin}${location.pathname}?denetim=${[info.fid, info.year, info.month, info.dept].join(".")}`, priority: 4, tags: ["white_check_mark"] });
 }
 export const inboxWrite = (id, data) => setDoc(doc(db, `users/${auth.currentUser.uid}/inbox/${id}`), data);
+export const inboxList = o => getDocs(collection(db, `users/${o}/inbox`)).then(s => s.docs.map(d => ({ id: d.id, ...d.data() }))).catch(() => []);
 export const inboxDelete = id => deleteDoc(doc(db, `users/${auth.currentUser.uid}/inbox/${id}`)).catch(() => {});
 export async function inboxClear(ownerUid, { fid, year, month, dept }) {
   try {
@@ -194,7 +195,8 @@ export async function renderInbox(box, { ownerUid, onOpen }) {
       <div class="muted" style="font-size:12.5px">${esc(r.factoryName)} · ${MN[r.month - 1]} ${r.year} · ${r.no ? r.no + ". denetim · " : r.wk ? r.wk + ". hafta · " : ""}${esc(r.byName)} · ${ago(r.at)}</div></div>
       <div class="row" style="gap:6px"><button class="sm" data-io="${r.id}">Aç</button><button class="sm sec" data-ix="${r.id}">Gördüm</button></div></div>`).join("")}</div></div>`;
   box.querySelectorAll("[data-io]").forEach(b => b.onclick = () => onOpen(open.find(r => r.id === b.dataset.io)));
-  box.querySelectorAll("[data-ix]").forEach(b => b.onclick = async () => { await deleteDoc(doc(db, `users/${ownerUid}/inbox/${b.dataset.ix}`)).catch(() => {}); renderInbox(box, { ownerUid, onOpen }); });
+  box.querySelectorAll("[data-ix]").forEach(b => b.onclick = async () => { const r = open.find(x => x.id === b.dataset.ix), ref = doc(db, `users/${ownerUid}/inbox/${b.dataset.ix}`);
+    await (r && !r.no ? updateDoc(ref, { status: "seen" }) : deleteDoc(ref)).catch(() => {}); renderInbox(box, { ownerUid, onOpen }); });
 }
 
 // ---------------- Sahip: uygulama açıkken canlı bildirim ----------------
@@ -229,7 +231,7 @@ const newPid = taken => { // 6 hane, serbest dizilim; en az 2 harf ve en az 2 ra
 };
 // Önceki kayıtları bul: kişi kaydı (ID) + adı eşleşen, sahibi artık üye olmayan (sahipsiz) taslaklar
 async function findPrev(o, name, gid) {
-  const S = await import("./store.js?v=20261118b"), n = normName(name);
+  const S = await import("./store.js?v=20261122a"), n = normName(name);
   const people = (await loadPeople(o)).filter(p => p.norm === n);
   const mems = await getDocs(collection(db, `users/${o}/members`)).then(s => new Set(s.docs.map(d => d.id))).catch(() => new Set());
   const uids = new Set(); people.forEach(p => (p.uids || []).forEach(u => { if (u !== gid && !mems.has(u)) uids.add(u); }));
@@ -243,7 +245,7 @@ async function findPrev(o, name, gid) {
   return { person: people[0] || null, pid: people[0]?.id || null, uids, count };
 }
 async function migrateGuest(oldUids, newUid, name) {
-  const S = await import("./store.js?v=20261118b"); let n = 0;
+  const S = await import("./store.js?v=20261122a"); let n = 0;
   for (const f of await S.listFactories()) for (const y of await S.listYears(f.id)) for (const c of GCOLLS) {
     const all = await S.listMonthDocs(f.id, y, c), ids = new Set(all.map(d => d.id));
     for (const d of all) {
