@@ -563,3 +563,8 @@ button.pd{background:transparent;color:inherit;border:0;border-bottom:1.5px dash
  .rkr>.d{grid-area:d}.rkr>.s{grid-area:s}.rkr>.o{grid-area:o;font-weight:600}.rkr>.x{grid-area:x}.rkr>.cv{grid-area:c}.rkr>.b{display:none}
  .rkr>.x:has(.rkn){display:none}
 }
+.rkd .racts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.rkd .racts button{width:auto;flex:0 0 auto;min-width:96px}
+.rkd .racts .gk{margin:0!important;flex:0 0 auto!important;display:inline-flex}
+.rkd .racts .gk>*{height:32px;display:inline-flex;align-items:center;font-size:13px}
+@media(max-width:640px){.rkd .racts button{flex:1 1 0;min-width:0;padding:0 8px}.rkd .racts .gk{flex:1 1 100%!important}.rkd .racts .gk>*{width:100%;justify-content:center}}

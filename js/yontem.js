@@ -1,9 +1,9 @@
 // Kurulum sayfasındaki katlanabilir "Hesaplama Yöntemi" kartı (parametrelerden canlı; PDF indirilebilir)
-import { dotCss } from "./tatil.js?v=20261212a";
-import { esc, noticeBox } from "./ui.js?v=20261212a";
-import { num, c2, empCoef, RISK, DEFAULT_PARAMS } from "./scoring.js?v=20261212a";
-import { T as KAZA } from "./kaza.js?v=20261212a";
-import { askFormat, savePdf, printCurrent } from "./pdf.js?v=20261212a";
+import { dotCss } from "./tatil.js?v=20261212b";
+import { esc, noticeBox } from "./ui.js?v=20261212b";
+import { num, c2, empCoef, RISK, DEFAULT_PARAMS } from "./scoring.js?v=20261212b";
+import { T as KAZA } from "./kaza.js?v=20261212b";
+import { askFormat, savePdf, printCurrent } from "./pdf.js?v=20261212b";
 
 const Y = { open: false };
 export const reset = () => { Y.open = false; };
