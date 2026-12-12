@@ -1,12 +1,12 @@
 // Ramak Kala bildirimleri: ay bazında kayıt, bildiren bölümün bonus kademesi, misafir kaydı için yetkili onayı
 // Koleksiyon "ramak": her bildirim ayrı kayıt. status: approved (yetkili kaydı / onaylı) | pending (misafir, onay bekliyor) | rejected
-import * as S from "./store.js?v=20261122a";
-import * as Guest from "./guest.js?v=20261122a";
-import * as Gorev from "./gorev.js?v=20261122a";
-import { esc, toast, pickDate, fmtTarih, compressImage, showPhoto, openPhotos, setPhotoLoader, confirmBox, GUEST, guestLock, roText } from "./ui.js?v=20261122a";
-import { CATS } from "./isgcats.js?v=20261122a";
-import { isgMonth, makTier, katsayi, bandOf, surecVar, MONTHS, DEFAULT_PARAMS } from "./scoring.js?v=20261122a";
-import { askFormat, savePdf } from "./pdf.js?v=20261122a";
+import * as S from "./store.js?v=20261212a";
+import * as Guest from "./guest.js?v=20261212a";
+import * as Gorev from "./gorev.js?v=20261212a";
+import { esc, toast, pickDate, fmtTarih, compressImage, showPhoto, openPhotos, setPhotoLoader, confirmBox, GUEST, guestLock, roText } from "./ui.js?v=20261212a";
+import { CATS } from "./isgcats.js?v=20261212a";
+import { isgMonth, makTier, katsayi, bandOf, surecVar, MONTHS, DEFAULT_PARAMS } from "./scoring.js?v=20261212a";
+import { askFormat, savePdf } from "./pdf.js?v=20261212a";
 
 export const COLL = "ramak";
 export const TIER = ["Yok", "Ayda 1", "2 Haftada 1", "Haftalık"];
@@ -134,8 +134,8 @@ export function openForm({ st, setup, month, dept = "", recs = [], edit = null }
 }
 
 // ---- Sayfa ----
-export const reset = () => { R.unw?.(); R.unw = null; R.open = false; R.bo = false; R.sum.open = false; R.sum.exp = null; };
-const R = { key: "", month: null, recs: [], setup: null, open: false, bo: false, sum: { open: false, mode: "yil", exp: null, rows: null, isg: null, key: "" }, ctx: null, v: null };
+export const reset = () => { R.unw?.(); R.unw = null; R.goff?.(); R.goff = null; R.open = true; R.bo = false; R.row = null; R.flt = "all"; R.sum.open = false; R.sum.exp = null; };
+const R = { key: "", month: null, recs: [], setup: null, open: true, row: null, flt: "all", gsig: "", bo: false, sum: { open: false, mode: "yil", exp: null, rows: null, isg: null, key: "" }, ctx: null, v: null };
 export function focus(month) { R.month = +month; R.key = ""; }
 const dmy = s => (s ? fmtTarih(s) : "");
 const nm = id => R.setup.rows.find(r => r.id === id)?.name || "—";
@@ -191,7 +191,8 @@ export async function render(v, ctx) {
   if (!R.month) { const n = new Date(); R.month = +st.year === n.getFullYear() ? n.getMonth() + 1 : 1; }
   R.setup = setup; R.ctx = ctx; R.v = v;
   R.recs = await load(st.fid, st.year, R.month).catch(() => []);
-  R.unw?.(); R.unw = null;
+  R.unw?.(); R.unw = null; R.goff?.(); R.goff = null;
+  if (!GUEST.on) R.goff = Gorev.onChange(() => { if (R.v?.isConnected && R.open && !document.querySelector(".mod")) { const g = (R.recs || []).filter(r => r.status === "approved").map(r => { const d = Gorev.linked() ? Gorev.durumOf(Gorev.noteKey("r", R.ctx.st.fid, R.ctx.st.year, R.month, r.dept || "saha", r.id, r.txt)) : null; return d && (d.durum === "acik" || d.durum === "kapali") ? d.durum : "yok"; }).join(""); if (g !== R.gsigA) { R.gsigA = g; draw(); } } });
   if (GUEST.on) R.unw = S.watchColl(st.fid, st.year, COLL, rows => { const g = rows.filter(x => +x.month === +R.month); if (JSON.stringify(g) !== JSON.stringify(R.recs) && !document.querySelector(".mod")) { R.recs = g; draw(); } });
   R.ro = String(st.year) !== String(st.active) || guestLock(st.year, R.month);
   draw();
@@ -217,6 +218,34 @@ function draw() {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button type="button" class="sec" id="rkCsv">Özeti indir (CSV)</button><button type="button" id="rkPdf">Özeti paylaş (PDF)</button></div>`; })();
   const sumHead = T ? `${T.okAll} bildirim · ${R.setup.rows.reduce((a, r) => a + sumTot(T, r.id).n, 0)} puanlı` : "Yıl ve ay bazında bildirim ve puan özeti";
   const sumCard = GUEST.on ? "" : `<div class="cd" style="gap:12px"><button type="button" id="rkSm" aria-expanded="${SM.open}" style="display:flex;align-items:center;gap:12px;width:100%;min-height:40px;height:auto;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer"><span style="flex:1;min-width:0"><h2 style="margin:0">Dönem Özeti</h2><span class="muted" style="font-size:13px;display:block;margin-top:4px;font-weight:600">${SM.open ? esc(String(st.year)) + " · " : ""}${sumHead}</span></span><span style="flex:0 0 40px;width:40px;height:40px;border-radius:12px;border:1.5px solid var(--gd);color:var(--gd);box-sizing:border-box;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${SM.open ? 180 : 0}deg)"><path d="M6 9l6 6 6-6"/></svg></span></button>${sumBody}</div>`;
+  const CH = d => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${d}deg)"><path d="M6 9l6 6 6-6"/></svg>`;
+  const gkOf = r => !GUEST.on && r.status === "approved" ? Gorev.noteKey("r", st.fid, st.year, R.month, r.dept || "saha", r.id, r.txt) : null;
+  const aksOf = r => { const k = gkOf(r), d = k && Gorev.linked() ? Gorev.durumOf(k) : null; return d && (d.durum === "acik" || d.durum === "kapali") ? d.durum : "yok"; };
+  R.gsig = vis.map(aksOf).join("");
+  const FLT = [["all", "Tümü"], ["wait", "Onay bekleyen"], ["acik", "Aksiyon açık"], ["kapali", "Aksiyon kapalı"], ["yok", "Aksiyon yok"]];
+  if (!FLT.some(f => f[0] === R.flt)) R.flt = "all";
+  const rows = vis.filter(r => R.flt === "all" || (R.flt === "wait" ? r.status === "pending" : aksOf(r) === R.flt));
+  const stp = r => r.status === "pending" ? ["wait", "Onay bekliyor"] : r.status === "rejected" ? ["rej", "Reddedildi"] : r.src === "b" ? ["ok", "Puanlı"] : ["sah", "Puansız"];
+  const akp = a => a === "acik" ? '<span class="rkp ra"><i></i>Açık</span>' : a === "kapali" ? '<span class="rkp rk"><i></i>Kapalı</span>' : '<span class="rkn">—</span>';
+  const rkRow = r => {
+    const o = R.row === r.id, [sc, sl] = stp(r), a = aksOf(r), mine = GUEST.on && r.src === "b" && r.guestUid === GUEST.uid;
+    let gv = ""; const acts = [];
+    if (!GUEST.on && !R.ro && r.status === "pending") acts.push(`<button class="sm" data-ra="ok|${r.id}">Onayla</button><button class="sm sec" data-ra="no|${r.id}">Reddet</button>`);
+    if (!GUEST.on && r.status === "approved") gv = Gorev.chip(gkOf(r), { tip: "ramak", fab: st.factories?.find(f => f.id === st.fid)?.name || "", yil: +st.year, ay: R.month, tarih: r.d, bolum: r.src === "b" ? nm(r.dept) : "", kisi: r.who || "", yer: r.place || "", metin: r.txt, oneri: r.tip || "", ...(r.photos?.[0]?.id ? { fotoId: r.photos[0].id, fotoFid: st.fid, fotoYil: st.year } : {}), url: location.origin + location.pathname + "#ramak" });
+    if (!GUEST.on && !R.ro) acts.push(`<button class="sm sec" data-ra="edit|${r.id}">Düzenle</button>`);
+    if (GUEST.on ? (r.guestUid === GUEST.uid && r.status === "pending") : !R.ro) acts.push(`<button class="sm sec" data-ra="del|${r.id}" style="color:#B3261E;border-color:#B3261E">Sil</button>`);
+    const who = r.src === "b" ? `<b>${esc(nm(r.dept))}</b>` : "<b>Saha gözlemi</b>", wh = r.src === "b" ? esc(r.who || "") : esc(r.by || r.guestName || "");
+    return `<div class="rkr${o ? " op" : ""}" data-rr="${r.id}" role="button" tabindex="0" aria-expanded="${o}"><span class="d">${esc(dmy(r.d).slice(0, -5))}</span><span class="b">${who}<small>${wh}</small></span><span class="o">${esc(r.txt)}</span><span class="s"><span class="rkp r${sc[0] === "w" ? "w" : sc === "rej" ? "j" : sc === "sah" ? "s" : "o"}"><i></i>${sl}</span></span>${GUEST.on ? "" : `<span class="x">${akp(a)}</span>`}<span class="cv">${CH(o ? 180 : 0)}</span></div>
+      ${o ? `<div class="rkd"><div class="rt">${esc(r.txt)}${r.tip ? ` <i>Öneri: ${esc(r.tip)}</i>` : ""}</div>
+      <div class="muted" style="font-size:13px">${r.src === "b" ? esc(nm(r.dept)) + " · " + esc(r.who || "") : "Saha gözlemi"}${r.place ? " · " + esc(r.place) : ""} · ${dmy(r.d)}${r.guestName ? " · " + esc(r.guestName) + " (Misafir)" : ""}</div>
+      ${r.photos?.length ? `<div class="rphs">${r.photos.map(ph => `<img src="${ph.t}" data-pv="${ph.id}" alt="Fotoğraf">`).join("")}</div>` : ""}
+      ${acts.length || gv ? `<div class="racts">${acts.join("")}${gv}</div>` : ""}</div>` : ""}`;
+  };
+  const recCard = `<div class="cd" style="gap:12px"><button type="button" id="rkTg" aria-expanded="${R.open}" style="display:flex;align-items:center;gap:12px;width:100%;min-height:40px;height:auto;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer"><span style="flex:1;min-width:0"><h2 style="margin:0">Bu Ayın Kayıtları</h2>
+    <span class="muted" style="font-size:13px;display:block;margin-top:4px;font-weight:600">${vis.length} kayıt${wait && !GUEST.on ? ' · <i style="color:#B26A00">' + wait + " onay bekliyor</i>" : ""}</span></span>
+    <span style="flex:0 0 40px;width:40px;height:40px;border-radius:12px;border:1.5px solid var(--gd);color:var(--gd);box-sizing:border-box;display:flex;align-items:center;justify-content:center">${CH(R.open ? 180 : 0)}</span></button>
+    ${R.open ? `${GUEST.on ? "" : `<div class="rkfl">${ddHtml("rkFl", FLT, R.flt, "Kayıt filtresi")}</div>`}
+    <div class="rkt${GUEST.on ? " g" : ""}">${rows.length ? `<div class="rkh"><span>TARİH</span><span>BİLDİREN</span><span>OLAY</span><span>DURUM</span>${GUEST.on ? "" : "<span>AKSİYON</span>"}<span></span></div><div class="rksc">${rows.map(rkRow).join("")}</div>` : `<div class="rke">${vis.length ? "Bu filtreye uyan kayıt yok." : "Bu ay henüz kayıt yok."}</div>`}</div>` : ""}</div>`;
   v.innerHTML = `
   <div><div class="hd" style="letter-spacing:.8px">AYLIK VERİ GİRİŞİ</div><h1 class="ttl">Ramak Kala Bildirimleri</h1>
     <div class="sub">Bölümlerden gelen ramak kala bildirimlerini ekleyin. Bildirimi yapan bölüm, ay içindeki bildirim sayısına göre bonus puan alır. Saha gözlemi puan getirmez, yalnızca takip edilir.</div></div>
@@ -228,45 +257,31 @@ function draw() {
     <div class="cd tile"><span class="hd">BU AY BİLDİRİM</span><b>${ok.length}</b></div>
     <div class="cd tile"><span class="hd">PUANLI</span><b>${ok.filter(r => r.src === "b").length}</b></div>
     <div class="cd tile"><span class="hd">ONAY BEKLEYEN</span><b>${wait}</b></div></div>
+  ${recCard}
   <div class="cd" style="gap:12px"><button type="button" id="rkBo" aria-expanded="${R.bo}" style="display:flex;align-items:center;gap:12px;width:100%;min-height:40px;height:auto;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer"><span style="flex:1;min-width:0"><h2 style="margin:0">Bölüm Bazında Bonus</h2><span class="muted" style="font-size:13px;display:block;margin-top:4px;font-weight:600">${R.setup.rows.length} bölüm</span></span><span style="flex:0 0 40px;width:40px;height:40px;border-radius:12px;border:1.5px solid var(--gd);color:var(--gd);box-sizing:border-box;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${R.bo ? 180 : 0}deg)"><path d="M6 9l6 6 6-6"/></svg></span></button>
     ${R.bo ? `<div class="muted" style="font-size:13px;line-height:1.5">Yalnızca onaylı “Bölümden bildirim” kayıtları sayılır. Kademe: 1 bildirim → Ayda 1 (+${vals[1]}), 2-3 → 2 Haftada 1 (+${vals[2]}), 4 ve üzeri → Haftalık (+${vals[3]}).</div>
     <div class="blist">${R.setup.rows.map(r => { const n = c[r.id] || 0, k = tierIdx(n); return `<div class="brow"><b>${esc(r.name)}</b><span class="n">${n}</span><span class="kp k${k}"><span>${TIER[k]}</span><span>${vals[k] ? "+" + vals[k] : "0"} puan</span></span></div>`; }).join("")}</div>` : ""}</div>
   ${sumCard}
-  <div class="cd" style="gap:12px"><button type="button" id="rkTg" aria-expanded="${R.open}" style="display:flex;align-items:center;gap:12px;width:100%;min-height:40px;height:auto;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer"><span style="flex:1;min-width:0"><h2 style="margin:0">Bu Ayın Kayıtları</h2>
-    <span class="muted" style="font-size:13px;display:block;margin-top:4px;font-weight:600">${vis.length} kayıt${wait && !GUEST.on ? ' · <i style="color:#B26A00">' + wait + " onay bekliyor</i>" : ""}</span></span>
-    <span style="flex:0 0 40px;width:40px;height:40px;border-radius:12px;border:1.5px solid var(--gd);color:var(--gd);box-sizing:border-box;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${R.open ? 180 : 0}deg)"><path d="M6 9l6 6 6-6"/></svg></span></button>
-    ${R.open ? `<div>${vis.map(r => {
-    const pts = r.src === "b" ? (r.status === "approved" ? `<span class="chip pts">Puanlı · ${esc(nm(r.dept))}</span>` : "") : `<span class="chip">Saha gözlemi · puan yok</span>`;
-    const stc = r.status === "pending" ? `<span class="chip wait">Onay bekliyor · puan sayılmadı</span>` : r.status === "rejected" ? `<span class="chip rej">Reddedildi</span>` : "";
-    let gv = ""; const mine = GUEST.on && r.guestUid === GUEST.uid, acts = [];
-    if (!GUEST.on && !R.ro && r.status === "pending") acts.push(`<button class="sm" data-ra="ok|${r.id}">Onayla</button><button class="sm sec" data-ra="no|${r.id}">Reddet</button>`);
-    if (!GUEST.on && r.status === "approved") gv = Gorev.chip(Gorev.noteKey("r", st.fid, st.year, R.month, r.dept || "saha", r.id, r.txt), { tip: "ramak", fab: st.factories?.find(f => f.id === st.fid)?.name || "", yil: +st.year, ay: R.month, tarih: r.d, bolum: r.src === "b" ? nm(r.dept) : "", kisi: r.who || "", yer: r.place || "", metin: r.txt, oneri: r.tip || "", ...(r.photos?.[0]?.id ? { fotoId: r.photos[0].id, fotoFid: st.fid, fotoYil: st.year } : {}), url: location.origin + location.pathname + "#ramak" });
-    if (!GUEST.on && !R.ro) acts.push(`<button class="sm sec" data-ra="edit|${r.id}">Düzenle</button>`);
-    if (GUEST.on ? mine && r.status === "pending" : !R.ro) acts.push(`<button class="sm sec" data-ra="del|${r.id}" style="color:#B3261E;border-color:#B3261E">Sil</button>`);
-    const who = r.src === "b" ? `Bildiren: <b>${esc(nm(r.dept))}</b> · ${esc(r.who)}` : "Saha gözlemi";
-    return `<div class="rrec"><div class="rh"><b>${dmy(r.d)}</b><span class="muted" style="font-size:12.5px;text-align:right">${esc(r.by || r.guestName || "Misafir")}${r.guestName ? " (Misafir)" : ""}</span></div>
-      <div class="muted" style="font-size:13px">${who}${r.place ? " · " + esc(r.place) : ""}</div>
-      <div class="rt">${esc(r.txt)}${r.tip ? ` <i>Öneri: ${esc(r.tip)}</i>` : ""}</div>
-      ${r.photos?.length ? `<div class="rphs">${r.photos.map(ph => `<img src="${ph.t}" data-pv="${ph.id}" alt="Fotoğraf">`).join("")}</div>` : ""}
-      <div class="rchips"><div class="chips">${pts}${stc}</div>${gv}</div>${acts.length ? `<div class="racts">${acts.join("")}</div>` : ""}</div>`;
-  }).join("") || '<span class="muted">Bu ay henüz kayıt yok.</span>'}</div>` : ""}</div>`;
+`;
   v.querySelector("#rkAy").onchange = e => { R.month = +e.target.value; render(R.v, R.ctx); };
   const smb = v.querySelector("#rkSm");
   if (smb) {
-    smb.onclick = async () => { R.sum.open = !R.sum.open; draw(); if (R.sum.open && (!R.sum.rows || R.sum.key !== R.ctx.st.fid + "/" + R.ctx.st.year)) { await sumLoad(R.ctx.st); if (R.sum.open) draw(); } };
+    smb.onclick = async () => { R.sum.open = !R.sum.open; if (R.sum.open) { R.open = false; R.bo = false; } draw(); if (R.sum.open && (!R.sum.rows || R.sum.key !== R.ctx.st.fid + "/" + R.ctx.st.year)) { await sumLoad(R.ctx.st); if (R.sum.open) draw(); } };
     v.querySelectorAll("[data-sm2]").forEach(b => b.onclick = () => { R.sum.mode = b.dataset.sm2; R.sum.exp = null; draw(); });
     v.querySelectorAll("[data-sx]").forEach(b => b.onclick = () => { R.sum.exp = R.sum.exp === b.dataset.sx ? null : b.dataset.sx; draw(); });
-    v.querySelectorAll("[data-sm]").forEach(b => b.onclick = async () => { R.month = +b.dataset.sm; R.open = true; await render(R.v, R.ctx); document.getElementById("rkTg")?.scrollIntoView({ block: "start", behavior: "smooth" }); });
+    v.querySelectorAll("[data-sm]").forEach(b => b.onclick = async () => { R.month = +b.dataset.sm; R.open = true; R.bo = false; R.sum.open = false; R.row = null; await render(R.v, R.ctx); document.getElementById("rkTg")?.scrollIntoView({ block: "start", behavior: "smooth" }); });
     v.querySelector("#rkCsv")?.addEventListener("click", () => sumCsv(R.ctx.st, sumCalc(R.setup.params || DEFAULT_PARAMS)));
     v.querySelector("#rkPdf")?.addEventListener("click", () => sumPdf(R.ctx.st, sumCalc(R.setup.params || DEFAULT_PARAMS)));
   }
-  v.querySelector("#rkBo").onclick = () => { R.bo = !R.bo; draw(); };
-  v.querySelector("#rkTg").onclick = () => { R.open = !R.open; draw(); };
+  v.querySelector("#rkBo").onclick = () => { R.bo = !R.bo; if (R.bo) { R.open = false; R.sum.open = false; } draw(); };
+  v.querySelector("#rkTg").onclick = () => { R.open = !R.open; if (R.open) { R.bo = false; R.sum.open = false; } else R.row = null; draw(); };
+  const fl = v.querySelector(".rkfl"); if (fl) ddBind(fl, (id, val) => { R.flt = val; R.row = null; draw(); });
+  v.querySelectorAll("[data-rr]").forEach(e => { const tg = () => { R.row = R.row === e.dataset.rr ? null : e.dataset.rr; draw(); }; e.onclick = tg; e.onkeydown = k => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); tg(); } }; });
   const add = v.querySelector("#rkAdd");
   if (add) add.onclick = async () => {
     const r = await openForm({ st, setup: R.setup, month: R.month, recs: R.recs });
     if (!r) return;
-    R.recs = await load(st.fid, st.year, R.month).catch(() => R.recs); R.open = true;
+    R.recs = await load(st.fid, st.year, R.month).catch(() => R.recs); R.open = true; R.bo = false; R.sum.open = false;
     if (!GUEST.on) await syncBonus(st.fid, st.year, R.month, R.setup, R.recs);
     draw(); toast(GUEST.on ? "Kayıt gönderildi, yetkili onayından sonra puana sayılır." : "Kayıt eklendi.");
   };
